@@ -1,138 +1,111 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
 
-root="${HOME}"/.dotfiles
-packages=("tmux" "git" "zsh" "bat")
-
-check() {
-  if ! command -v git >/dev/null; then
-    echo Install git first
-    return 1
+# Support the original curl | bash bootstrap as well as a local checkout.
+root="$HOME/.dotfiles"
+if [[ -n ${BASH_SOURCE[0]:-} ]]; then
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+fi
+action=${1:-${DOTFILES_PROFILE:-}}
+if [[ -z "$action" ]]; then
+  if [[ -t 0 ]]; then
+    read -r -p "Profile (client, host, workstation): " action
+  else
+    echo "Choose DOTFILES_PROFILE=client, host or workstation" >&2
+    exit 2
   fi
-
-  if ! command -v curl >/dev/null; then
-    echo Install cURL first
-    return 1
-  fi
-
-  return 0
+fi
+case "$action" in
+  client|host|workstation|apply|diff|doctor|update|packages) ;;
+  *) echo "Unknown profile or action: $action" >&2; exit 2 ;;
+esac
+if [[ $(uname -s) != Darwin ]]; then echo "macOS required" >&2; exit 1; fi
+developer_tools_ready() {
+  xcode-select -p >/dev/null 2>&1 && xcrun --find git >/dev/null 2>&1
 }
 
-is-mac() {
-  [[ "$(uname)" =~ Darwin ]]
-}
-
-backup() {
-  target=$1
-  if [ -e "$target" ]; then
-    if [ ! -L "$target" ]; then
-      mv "$target" "$target.backup"
-      echo "-----> Moved your old $target config file to $target.backup"
+case "$action" in
+  client|host|workstation)
+    if ! developer_tools_ready; then
+      echo "Confirm the Command Line Tools installation on this Mac." >&2
+      if ! xcode-select --install; then
+        echo "Check Command Line Tools in System Settings > General > Software Update, then retry." >&2
+        exit 1
+      fi
+      if [[ -t 0 ]]; then
+        read -r -p "When installation finishes, press Return to continue. " _
+      fi
+      if ! developer_tools_ready; then
+        echo "After installation finishes, rerun the installer with profile $action." >&2
+        exit 1
+      fi
     fi
+    ;;
+esac
+
+if [[ ! -d "$root" ]]; then
+  git clone https://github.com/fc-arny/.dotfiles.git "$root"
+fi
+cd "$root"
+if [[ ! -f .chezmoiroot ]]; then echo "Missing dotfiles checkout" >&2; exit 1; fi
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.toml"
+if [[ "$action" == host || "$action" == client || "$action" == workstation ]]; then
+  if ! command -v brew >/dev/null; then
+    bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
-}
-
-symlink() {
-  file=$1
-  link=$2
-  if [ ! -e "$link" ]; then
-    echo "-----> Symlinking your new $link"
-    ln -s "$file" "$link"
+  brew bundle install --file=toolset/bootstrap.Brewfile --no-upgrade
+  if [[ ! -e "$config" ]]; then
+    DOTFILES_PROFILE="$action" chezmoi init --source "$root" --config "$config"
   fi
-}
+fi
 
-install-code() {
-  CODE_PATH=~/Library/Application\ Support/Code/User
-  for name in settings.json keybindings.json; do
-    target="$CODE_PATH/$name"
-    backup "$target"
-    symlink "$root/vscode/$name" "$target"
-  done
-}
+if [[ ! -f "$config" ]]; then echo "Run ./install with a profile first" >&2; exit 1; fi
+dots() { chezmoi --config "$config" "$@"; }
+if [[ $(dots execute-template '{{ .chezmoi.workingTree }}') != "$root" ]]; then
+  echo "Existing chezmoi config belongs to another checkout: $config" >&2
+  exit 1
+fi
+profile=$(dots execute-template '{{ .profile }}')
+case "$profile" in
+  host|client) bundle="toolset/$profile.Brewfile" ;;
+  workstation) bundle=toolset/Brewfile ;;
+  *) echo "Invalid profile in $config" >&2; exit 1 ;;
+esac
 
+if [[ "$action" != diff && "$action" != doctor && "$action" != packages && "$profile" == workstation && -f "$HOME/.zshrc" && ! -L "$HOME/.zshrc" ]]; then
+  echo "Existing ~/.zshrc is a regular file. Review mise run diff and back it up before applying." >&2
+  exit 1
+fi
 
-install-clt() {
-  if ! is-mac; then return 0; fi
-
-  if command -v xcode-select >/dev/null; then return 0; fi
-  echo Installing Command Line Tools for Xcode...
-  xcode-select --install
-  return $?
-}
-
-install-dotfiles() {
-  if [ -d "${root}" ]; then return 0; fi
-
-  echo Installing dotfiles...
-  mkdir -p "${root}"
-  git clone git@github.com:fc-arny/.dotfiles.git "${root}"
-  return $?
-}
-
-install-homebrew() {
-  if ! is-mac; then return 0; fi
-
-  if command -v brew >/dev/null; then return 0; fi
-
-  echo Installing Homebrew... # https://docs.brew.sh/Installation
-  bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  local bin=""
-  if [ -x '/usr/local/bin/brew' ]; then bin='/usr/local/bin/brew'; fi
-  if [ -x '/opt/homebrew/bin/brew' ]; then bin='/opt/homebrew/bin/brew'; fi
-  if [ -x '/home/linuxbrew/.linuxbrew/bin/brew' ]; then bin='/home/linuxbrew/.linuxbrew/bin/brew'; fi
-  if [ -z "${bin}" ]; then
-    echo Homebrew not found after installation
-    return 1
-  fi
-  eval "$(${bin} shellenv)"
-  chmod -R go-w "$(brew --prefix)/share/zsh"
-  return $?
-}
-
-install-bundle() {
-  if ! is-mac; then return 0; fi
-
-  echo Installing Homebrew bundle...
-  brew tap --repair
-  brew update --force --quiet
-  brew bundle --file="${root}"/toolset/Brewfile --no-upgrade -v
-  brew bundle --file="${root}"/toolset/Brewfile cleanup -v
-  return $?
-}
-
-integrate-cli() {
-  for package in "${packages[@]}"; do
-    stow -t "$HOME" "$package"
-    if [ $? -eq 0 ]; then
-      echo "Package $package successfully installed"
-    else
-      echo "Error while installing package $package."
+case "$action" in
+  diff|apply) dots "$action"; exit 0 ;;
+  doctor)
+    echo "Checking $profile"
+    brew bundle check --file=toolset/bootstrap.Brewfile
+    brew bundle check --file="$bundle"
+    if [[ "$profile" == host ]]; then
+      mise where node@24
+      test -d "$HOME/AgentWorkspace"
     fi
-  done
-
-  if command -v zsh >/dev/null; then
-    if [ ! -d "${HOME}/.oh-my-zsh" ]; then
-      echo Installing Oh My Zsh...
-      bash -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+    dots verify
+    exit 0
+    ;;
+  packages) brew bundle install --file="$bundle"; exit 0 ;;
+  update) ;;
+  *)
+    if [[ "$profile" != "$action" ]]; then
+      echo "Active profile is $profile. To switch, edit data.profile in $config and preview with mise run diff." >&2
+      exit 1
     fi
-  fi
+    ;;
+esac
 
-  # add zsh as a login shell
-  local zsh_path
-  zsh_path="$(command -v zsh)"
-  if ! grep -qxF "$zsh_path" /etc/shells; then
-    echo "$zsh_path" | sudo tee -a /etc/shells
-  fi
-
-  return 0
-}
-
-if ! check; then exit 1; fi
-
-install-clt
-install-dotfiles
-install-homebrew
-install-bundle
-integrate-cli
-install-code
+brew bundle install --file="$bundle" --no-upgrade
+if [[ "$profile" == host ]]; then
+  mise install node@24
+  (umask 077; mkdir -p "$HOME"/Development/{personal,opensource,experiments} \
+    "$HOME/Worktrees" "$HOME"/AgentWorkspace/{inbox,tasks,artifacts,scratch} "$HOME/Library/Logs/Arny")
+fi
+dots apply
