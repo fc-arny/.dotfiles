@@ -61,3 +61,7 @@ run = "bash bin/install-hermes"
 [tasks.test]
 description = "Check isolated profiles and agent routing without providers"
 run = "bash tests/profiles.sh"
+
+[tasks.hermes-uv]
+description = "Recover a stalled Hermes install with a pinned uv environment"
+run = "bash bin/install-hermes-uv"
