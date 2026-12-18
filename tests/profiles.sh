@@ -35,7 +35,7 @@ export ARNY_HOST=example.invalid
 unset ARNY_VAULT
 mkdir -p "$HOME/AgentWorkspace" "$HOME/Development/personal/demo" "$HOME/Worktrees/demo/task"
 touch "$HOME/Worktrees/demo/task/.git"
-for program in ssh mise tmux opencode claude; do
+for program in ssh mise tmux opencode claude codex; do
   cat > "$HOME/.local/bin/$program" <<'STUB'
 #!/bin/bash
 case "${0##*/}" in
@@ -48,19 +48,19 @@ STUB
 done
 export PATH="$HOME/.local/bin:$PATH"
 reject() { if "$@" >/dev/null 2>&1; then echo "Unexpected success: $*" >&2; exit 1; fi; }
-[[ $("$client") == '-a example.invalid' ]]
-[[ $("$client" codex demo) == '-a -t example.invalid exec ~/.local/bin/agent-session codex demo' ]]
+[[ $("$client") == '-a example.invalid' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
+[[ $("$client" codex demo) == '-a -t example.invalid exec ~/.local/bin/agent-session codex demo' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
 reject "$client" codex 'a;id'
 reject "$client" status extra
 reject "$host" claude vault
 reject "$host" claude ../outside
 reject "$host" codex Worktrees/../task
 reject "$host" glm workspace deepseek/example
-[[ $("$host" projects) == 'Worktrees/demo/task' ]]
-[[ $("$host" claude Development/personal/demo) == *'/Development/personal/demo '* ]]
-[[ $("$host" codex Worktrees/demo/task) == *'/Worktrees/demo/task '* ]]
+[[ $("$host" projects) == 'Worktrees/demo/task' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
+[[ $("$host" claude Development/personal/demo) == *'/Development/personal/demo '* ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
+[[ $("$host" codex Worktrees/demo/task) == *'/Worktrees/demo/task '* ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
 for model in deepseek/example zai/glm-demo moonshotai/kimi-demo; do
   case $model in deepseek/*) agent=deepseek;; zai/*) agent=glm;; *) agent=kimi;; esac
-  [[ $("$host" "$agent" workspace "$model") == *"opencode mini --model $model" ]]
+  [[ $("$host" "$agent" workspace "$model") == *"opencode mini --model $model" ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
 done
 echo "Routing OK"
