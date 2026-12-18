@@ -37,3 +37,27 @@ run = "brew bundle install --file=toolset/wireguard.Brewfile --no-upgrade"
 [tasks.todo]
 description = "List TODO comments in the checkout"
 run = "grep -rn --exclude-dir=.git '[T]ODO:' . || test $? -eq 1"
+
+[tasks.development]
+description = "Install development tools"
+run = "brew bundle install --file=toolset/development.Brewfile --no-upgrade"
+
+[tasks.containers]
+description = "Install containers tools"
+run = "brew bundle install --file=toolset/containers.Brewfile --no-upgrade"
+
+[tasks.monitoring]
+description = "Install monitoring tools"
+run = "brew bundle install --file=toolset/monitoring.Brewfile --no-upgrade"
+
+[tasks.backup]
+description = "Install backup tools"
+run = "brew bundle install --file=toolset/backup.Brewfile --no-upgrade"
+
+[tasks.hermes]
+description = "Run the official interactive Hermes CLI installer"
+run = "bash bin/install-hermes"
+
+[tasks.test]
+description = "Check isolated profiles and agent routing without providers"
+run = "bash tests/profiles.sh"

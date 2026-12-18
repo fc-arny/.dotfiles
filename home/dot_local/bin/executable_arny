@@ -9,6 +9,7 @@ fi
 
 usage() {
   echo 'Usage: arny
+       arny status | doctor | screen | sessions | projects | hermes
        arny {codex|claude|opencode|deepseek|glm|kimi} [project|vault] [provider/model]
        arny login | arny models | arny review < text.txt' >&2
   exit 2
@@ -22,12 +23,18 @@ for arg in "$@"; do
 done
 
 case "${1:-}" in
-  review|models)
+  screen)
+    [[ $# == 1 ]] || usage
+    address=$(ssh -G "$host" | awk '$1 == "hostname" {print $2}')
+    [[ "$address" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || usage
+    exec open "vnc://$address"
+    ;;
+  status|doctor|sessions|projects|review|models)
     [[ $# == 1 ]] || usage
     if [[ $1 == review && -t 0 ]]; then usage; fi
     exec ssh -a -T "$host" "exec ~/.local/bin/agent-session $1"
     ;;
-  login) [[ $# == 1 ]] || usage ;;
+  login|hermes) [[ $# == 1 ]] || usage ;;
   codex|claude) [[ $# -le 2 ]] || usage ;;
   opencode|deepseek|glm|kimi) [[ $# -le 3 ]] || usage ;;
   *) usage ;;

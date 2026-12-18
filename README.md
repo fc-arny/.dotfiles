@@ -65,6 +65,11 @@ Use that same address as `HostName` for `arny.mini` in ~/.ssh/config because
 the tunnel active using `ssh arny.mini hostname`, then connect with `arny`.
 Keep SSH and Screen Sharing ports closed to the public internet.
 
+## Operations
+
+See the [host runbook](docs/arny.md) for VPN recovery, optional packages,
+worktrees, service setup and backup checks. Run `mise run test` before rollout.
+
 ## Remote sessions
 
 Run `arny` to open an SSH shell. Keep the connection details in ~/.ssh/config on the client, before
@@ -84,12 +89,11 @@ Host arny.mini
    uses a separate tmux session in ~/AgentWorkspace. With default tmux keys,
    detach with Ctrl+B then D and run the same command to return. Reboot ends
    these sessions. For another agent add its package and update both allowlists.
-3. In Obsidian on the host connect the existing remote vault via Obsidian
-   Sync to ~/DigitalMind. Wait for sync, then run `arny claude vault` or
-   `arny codex vault`. For another path export ARNY_VAULT on the host
-   in ~/.zshenv. Each vault session has its own working directory. Working
-   directories do not restrict filesystem permissions. Use one sync service
-   per vault. Back up before changing services.
+3. Only sync approved notes to the host. Set ARNY_VAULT in ~/.zshenv to
+   the absolute path of a separate, approved notes folder before running
+   `arny claude vault` or `arny codex vault`. A working directory does not
+   restrict filesystem permissions. Use a separate account or sandbox for
+   untrusted work. Never sync restricted content onto the agent host.
 4. For a one-time summary, use `arny review < excerpt.txt` on the client.
    Only pipe approved plain text. SSH streams it to Claude Code on the host,
    which submits it to the configured model. Tools, MCP, slash commands and
@@ -116,8 +120,9 @@ arny codex backend
 arny claude docs
 ```
 
-Use a direct subfolder name (letters, digits, underscores, dots, hyphens).
-Reserve `workspace` for the workspace root and `vault` for DigitalMind.
+Use a subfolder name in ~/AgentWorkspace or a path printed by `arny projects`.
+Use letters, digits, underscores, dots and hyphens in project names.
+Reserve `workspace` for the workspace root and `vault` for approved notes.
 To skip the menu, pass an exact ID from `arny models` after the directory,
 for example `arny glm backend zai/glm-5.3` if listed. The three shortcuts
 filter direct providers. Use `arny opencode backend provider/model` for

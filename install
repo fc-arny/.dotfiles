@@ -105,6 +105,7 @@ esac
 brew bundle install --file="$bundle" --no-upgrade
 if [[ "$profile" == host ]]; then
   mise install node@24
-  (umask 077; mkdir -p "$HOME/AgentWorkspace")
+  (umask 077; mkdir -p "$HOME"/Development/{personal,opensource,experiments} \
+    "$HOME/Worktrees" "$HOME"/AgentWorkspace/{inbox,tasks,artifacts,scratch} "$HOME/Library/Logs/Arny")
 fi
 dots apply

@@ -10,3 +10,10 @@ Brewfile.lock.json
 !.env.example
 mise.local.toml
 .mise.local.toml
+
+# Local VPN exports and key material
+*.conf
+*.mobileconfig
+*.key
+*.pem
+*.p12

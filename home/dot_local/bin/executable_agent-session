@@ -1,7 +1,24 @@
 #!/bin/bash
 set -euo pipefail
-export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
+case "${1:-}" in
+  status)
+    hostname
+    uptime
+    df -h "$HOME"
+    tmux list-sessions 2>/dev/null || echo "No active sessions"
+    exit 0 ;;
+  sessions) tmux list-sessions 2>/dev/null || echo "No active sessions"; exit 0 ;;
+  doctor) cd "$HOME/.dotfiles"; exec ./install doctor ;;
+  projects)
+    for folder in "$HOME"/Development/{personal,opensource,experiments}/* "$HOME"/Worktrees/*/* "$HOME"/AgentWorkspace/*; do
+      if [[ -d "$folder/.git" || -f "$folder/.git" ]]; then
+        printf '%s\n' "${folder#"$HOME"/}"
+      fi
+    done
+    exit 0 ;;
+esac
 node_dir=$(mise where node@24)
 export PATH="$node_dir/bin:$PATH"
 
@@ -18,7 +35,7 @@ case "$agent" in
     ;;
   login) exec opencode auth login ;;
   models) exec opencode models ;;
-  codex|claude|opencode|deepseek|glm|kimi) ;;
+  hermes|codex|claude|opencode|deepseek|glm|kimi) ;;
   *) echo "Unknown agent" >&2; exit 2 ;;
 esac
 
@@ -29,16 +46,23 @@ session="arny-$agent"
 case "$project" in
   workspace) ;;
   vault)
-    directory=${ARNY_VAULT:-"$HOME/DigitalMind"}
+    directory=${ARNY_VAULT:?Set ARNY_VAULT to an approved, separate notes directory}
+    [[ "$directory" == /* ]] || exit 2
     session="$session-vault"
     ;;
   *)
-    if [[ ! "$project" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]; then
-      echo "Provide a folder name directly under ~/AgentWorkspace" >&2
+    name='[a-zA-Z0-9_][a-zA-Z0-9_.-]*'
+    if [[ "$project" =~ ^$name$ ]]; then
+      directory="$directory/$project"
+    elif [[ "$project" =~ ^Development/(personal|opensource|experiments)/$name$ ||
+            "$project" =~ ^Worktrees/$name/$name$ ||
+            "$project" =~ ^AgentWorkspace/$name$ ]]; then
+      directory="$HOME/$project"
+    else
+      echo "Use a project path from arny projects" >&2
       exit 2
     fi
-    directory="$directory/$project"
-    session="$session-project-${project//./_}"
+    session="$session-project"
     ;;
 esac
 if [[ ! -d "$directory" ]]; then
@@ -75,7 +99,7 @@ choose_model() {
 
 command_args=("$agent")
 case "$agent" in
-  codex|claude) ;;
+  codex|claude|hermes) ;;
   *)
     if [[ "$agent" != opencode || -n "$model" ]]; then
       choose_model
