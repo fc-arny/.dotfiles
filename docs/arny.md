@@ -74,3 +74,35 @@ provider costs and cancellation. Limit messaging to the verified owner.
 Require review before publishing, deleting data or modifying infrastructure.
 Keep work files and private vaults off the host. Never expose a whole home
 directory to a task that needs only one project.
+
+## Recovery notes for Apple silicon
+
+If the official Hermes installer stalls downloading FFmpeg, stop it before
+running `mise run hermes-uv`. This opt-in fallback uses a clean, pinned
+Hermes v1.0.7 checkout, its frozen dependencies, Python 3.14 in an isolated
+environment, the Telegram extra and Homebrew FFmpeg. It skips existing
+installations. It does not configure a bot, providers, gateway or login
+service. Review and update the pinned release before upgrading this path.
+
+For interactive shells, add ~/.local/bin and /opt/homebrew/bin to PATH
+and activate mise in ~/.zshrc. Choose the default tools on a new host with
+`mise use -g node@24 python@3.13`. Keep project overrides in each repository.
+
+On a new mini, start Colima once with `colima start --cpu 2 --memory 4 --disk 40 --vm-type vz`.
+After testing, stop the idle VM and run `brew services start colima` for
+user login startup. Check `docker context ls` and `docker info` afterwards.
+If the context disappeared, create one for the local socket and select it:
+
+```bash
+docker context create arny-local --docker "host=unix://$HOME/.colima/default/docker.sock"
+docker context use arny-local
+docker run --rm hello-world
+```
+
+If only the standalone `docker-compose` command works, link the plugin once:
+
+```bash
+mkdir -p ~/.docker/cli-plugins
+ln -s /opt/homebrew/bin/docker-compose ~/.docker/cli-plugins/docker-compose
+docker compose version
+```
