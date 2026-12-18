@@ -5,3 +5,8 @@ Brewfile.lock.json
 .virtenv
 .vscode
 .claude/
+.env
+.env.*
+!.env.example
+mise.local.toml
+.mise.local.toml

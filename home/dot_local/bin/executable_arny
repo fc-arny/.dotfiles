@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+host=${ARNY_HOST:-arny.mini}
+if [[ ! "$host" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
+  echo "Use an SSH host alias for ARNY_HOST" >&2
+  exit 2
+fi
+
+usage() {
+  echo 'Usage: arny
+       arny {codex|claude|opencode|deepseek|glm|kimi} [project|vault] [provider/model]
+       arny login | arny models | arny review < text.txt' >&2
+  exit 2
+}
+
+if [[ $# == 0 ]]; then exec ssh -a "$host"; fi
+
+# SSH sends one shell command. Only forward simple names, never shell syntax.
+for arg in "$@"; do
+  [[ "$arg" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ ]] || usage
+done
+
+case "${1:-}" in
+  review|models)
+    [[ $# == 1 ]] || usage
+    if [[ $1 == review && -t 0 ]]; then usage; fi
+    exec ssh -a -T "$host" "exec ~/.local/bin/agent-session $1"
+    ;;
+  login) [[ $# == 1 ]] || usage ;;
+  codex|claude) [[ $# -le 2 ]] || usage ;;
+  opencode|deepseek|glm|kimi) [[ $# -le 3 ]] || usage ;;
+  *) usage ;;
+esac
+exec ssh -a -t "$host" "exec ~/.local/bin/agent-session $*"

@@ -1,0 +1,15 @@
+{{ if eq .profile "host" }}
+.local/bin/arny
+{{ else }}
+.local/bin/agent-session
+{{ end }}
+{{ if ne .profile "workstation" }}
+.config
+Library
+.gitconfig*
+.gitignore
+.tmux.conf
+.zsh*
+.aliases.zsh
+.p10k.zsh
+{{ end }}
