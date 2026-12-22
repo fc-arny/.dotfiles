@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+dest="$HOME/.local/lib/arny"
+mkdir -p "$dest"
+temp=$(mktemp "$dest/arny.XXXXXX")
+trap 'rm -f "$temp"' EXIT
+if [[ -n ${ARNY_BINARY:-} ]]; then
+  cp "$ARNY_BINARY" "$temp"
+else
+  cd "${ARNY_SOURCE:-$HOME/Development/arny}"
+  go build -trimpath -o "$temp" .
+fi
+chmod 700 "$temp"
+"$temp" version
+mv -f "$temp" "$dest/arny"
+"$dest/arny" completion zsh > "$dest/_arny"
+if [[ -d "$HOME/.oh-my-zsh/custom" && ! -e "$HOME/.oh-my-zsh/custom/arny.zsh" ]]; then
+  printf '%s\n' '[[ -r "$HOME/.local/lib/arny/_arny" ]] && source "$HOME/.local/lib/arny/_arny"' > "$HOME/.oh-my-zsh/custom/arny.zsh"
+fi

@@ -1,7 +1,3 @@
-[tasks.host]
-description = "Provision an agent host"
-run = "./install host"
-
 [tasks.client]
 description = "Provision a lightweight client"
 run = "./install client"
@@ -54,14 +50,10 @@ run = "brew bundle install --file=toolset/monitoring.Brewfile --no-upgrade"
 description = "Install backup tools"
 run = "brew bundle install --file=toolset/backup.Brewfile --no-upgrade"
 
-[tasks.hermes]
-description = "Run the official interactive Hermes CLI installer"
-run = "bash bin/install-hermes"
-
 [tasks.test]
 description = "Check isolated profiles and agent routing without providers"
 run = "bash tests/profiles.sh"
 
-[tasks.hermes-uv]
-description = "Recover a stalled Hermes install with a pinned uv environment"
-run = "bash bin/install-hermes-uv"
+[tasks.arny-install]
+description = "Install Arny from a local checkout or a trusted prebuilt binary"
+run = "bash bin/install-arny"

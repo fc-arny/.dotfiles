@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+export ARNY_MODE=client
+cli="$HOME/.local/lib/arny/arny"
+if [[ ! -x "$cli" ]]; then
+  echo "Install the Arny CLI with mise run arny-install in ~/.dotfiles." >&2
+  exit 1
+fi
+exec "$cli" "$@"

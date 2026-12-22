@@ -17,7 +17,6 @@ arguments for an interactive profile prompt.
 | Command | Profile |
 | --- | --- |
 | `./install client` | MacBook with Obsidian, Dashlane and the arny client |
-| `./install host` | Agent host with Node 24 via mise, Git, tmux, ripgrep, Codex, Claude Code, OpenCode and Obsidian |
 | `./install workstation` | Full legacy Brewfile, shell, Git identities, tmux, bat, VS Code and arny |
 
 On a new client, sign in to the Mac App Store before installation. If the
@@ -28,8 +27,7 @@ The installer skips Dashlane when /Applications/Dashlane.app exists.
 The selected profile lives in ~/.config/chezmoi/chezmoi.toml under [data].
 To switch, edit profile there, review `mise run diff`, then run `mise run update`.
 Files and packages from the previous profile may remain. Back up existing
-files before adopting workstation symlinks. For a fresh host use a separate
-Git identity and keep SSH, credentials, MCP secrets and vault contents local.
+files before adopting workstation symlinks. Keep SSH keys and credentials local.
 
 ```bash
 mise tasks
@@ -65,75 +63,12 @@ Use that same address as `HostName` for `arny.mini` in ~/.ssh/config because
 the tunnel active using `ssh arny.mini hostname`, then connect with `arny`.
 Keep SSH and Screen Sharing ports closed to the public internet.
 
-## Operations
+## Arny client
 
-See the [host runbook](docs/arny.md) for VPN recovery, optional packages,
-worktrees, service setup and backup checks. Run `mise run test` before rollout.
-
-## Remote sessions
-
-Run `arny` to open an SSH shell. Keep the connection details in ~/.ssh/config on the client, before
-any Host * defaults. Example for an account and local hostname named arny:
-
-```sshconfig
-Host arny.mini
-  HostName arny.local
-  User arny
-```
-
-1. Enable Remote Login on the host for your account. Set up a local SSH
-   alias `arny.mini` on the client (or export ARNY_HOST with another alias).
-   Compare the SSH fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
-   on the host before trusting it. Verify with `ssh arny.mini hostname`.
-2. Run `arny codex` or `arny claude` and sign in on the host. Each
-   uses a separate tmux session in ~/AgentWorkspace. With default tmux keys,
-   detach with Ctrl+B then D and run the same command to return. Reboot ends
-   these sessions. For another agent add its package and update both allowlists.
-3. Only sync approved notes to the host. Set ARNY_VAULT in ~/.zshenv to
-   the absolute path of a separate, approved notes folder before running
-   `arny claude vault` or `arny codex vault`. A working directory does not
-   restrict filesystem permissions. Use a separate account or sandbox for
-   untrusted work. Never sync restricted content onto the agent host.
-4. For a one-time summary, use `arny review < excerpt.txt` on the client.
-   Only pipe approved plain text. SSH streams it to Claude Code on the host,
-   which submits it to the configured model. Tools, MCP, slash commands and
-   session persistence are disabled for this mode. Output goes to stdout.
-   The script creates no document copy. OS buffers, logs and provider
-   retention can still apply. Keep restricted material outside synced folders.
-
-## Models and projects
-
-Run `mise run update` in the updated checkout on both machines. The host
-installs OpenCode through Homebrew. These shortcuts require OpenCode 2 with
-`opencode mini --model`. Run `arny login` from the client once per provider
-and choose DeepSeek, Z.AI (GLM), or Moonshot AI (Kimi). Select the matching
-coding plan if applicable. Credentials belong on the host. A provider may
-require a separately billed API account. Keep keys out of Git and arguments.
-
-```bash
-arny models              # OpenCode catalog for this host
-arny deepseek            # numbered menu in ~/AgentWorkspace
-arny glm backend         # existing ~/AgentWorkspace/backend
-arny kimi docs           # existing ~/AgentWorkspace/docs
-arny opencode            # full OpenCode interface
-arny codex backend
-arny claude docs
-```
-
-Use a subfolder name in ~/AgentWorkspace or a path printed by `arny projects`.
-Use letters, digits, underscores, dots and hyphens in project names.
-Reserve `workspace` for the workspace root and `vault` for approved notes.
-To skip the menu, pass an exact ID from `arny models` after the directory,
-for example `arny glm backend zai/glm-5.3` if listed. The three shortcuts
-filter direct providers. Use `arny opencode backend provider/model` for
-other integrations. Check the destination before sending any project data.
-The catalog alone cannot verify billing or model access.
-
-Repeat the same command and selection to attach to the same live tmux
-session. Different models or projects start separate sessions. They share
-the host user and filesystem. Use separate Git worktrees under AgentWorkspace
-for concurrent edits to the same repository. The launcher does not send
-one task to multiple providers automatically.
+Run `mise run arny-install` with a checkout at ~/Development/arny, or set
+`ARNY_BINARY` to a trusted local binary. Both profiles select client mode.
+See the [client guide](docs/arny.md). Server provisioning is maintained in
+the private IaaS repository. Do not apply client profiles on the server.
 
 ## 👤 Git Profiles
 
@@ -249,7 +184,7 @@ Diffs are rendered via [delta](https://github.com/dandavies/delta) with side-by-
 | `bat/` | bat configuration (theme, syntax mappings) |
 | `bin/` | Shell utilities and libraries (added to PATH) |
 | `git/` | `.gitconfig`, work/personal profiles, global `.gitignore` |
-| `home/dot_local/bin/` | chezmoi scripts for the client (`arny`) and host (`agent-session`) |
+| `home/dot_local/bin/` | chezmoi launcher for the Arny CLI |
 | `tmux/` | tmux config (Ctrl+A prefix, mouse, 256-color) |
 | `toolset/` | Homebrew Brewfile (formulae, casks, Mac App Store apps) |
 | `vscode/` | VS Code settings and keybindings |
