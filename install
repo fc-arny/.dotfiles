@@ -11,12 +11,12 @@ if [[ -z "$action" ]]; then
   if [[ -t 0 ]]; then
     read -r -p "Profile (client, host, workstation): " action
   else
-    echo "Choose DOTFILES_PROFILE=client, host or workstation" >&2
+    echo "Choose DOTFILES_PROFILE=client or workstation" >&2
     exit 2
   fi
 fi
 case "$action" in
-  client|host|workstation|apply|diff|doctor|update|packages) ;;
+  client|workstation|apply|diff|doctor|update|packages) ;;
   *) echo "Unknown profile or action: $action" >&2; exit 2 ;;
 esac
 if [[ $(uname -s) != Darwin ]]; then echo "macOS required" >&2; exit 1; fi
@@ -25,7 +25,7 @@ developer_tools_ready() {
 }
 
 case "$action" in
-  client|host|workstation)
+  client|workstation)
     if ! developer_tools_ready; then
       echo "Confirm the Command Line Tools installation on this Mac." >&2
       if ! xcode-select --install; then
@@ -51,7 +51,7 @@ if [[ ! -f .chezmoiroot ]]; then echo "Missing dotfiles checkout" >&2; exit 1; f
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.toml"
-if [[ "$action" == host || "$action" == client || "$action" == workstation ]]; then
+if [[ "$action" == client || "$action" == workstation ]]; then
   if ! command -v brew >/dev/null; then
     bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
@@ -69,7 +69,7 @@ if [[ $(dots execute-template '{{ .chezmoi.workingTree }}') != "$root" ]]; then
 fi
 profile=$(dots execute-template '{{ .profile }}')
 case "$profile" in
-  host|client) bundle="toolset/$profile.Brewfile" ;;
+  client) bundle="toolset/$profile.Brewfile" ;;
   workstation) bundle=toolset/Brewfile ;;
   *) echo "Invalid profile in $config" >&2; exit 1 ;;
 esac
@@ -85,10 +85,6 @@ case "$action" in
     echo "Checking $profile"
     brew bundle check --file=toolset/bootstrap.Brewfile
     brew bundle check --file="$bundle"
-    if [[ "$profile" == host ]]; then
-      mise where node@24
-      test -d "$HOME/AgentWorkspace"
-    fi
     dots verify
     exit 0
     ;;
@@ -103,9 +99,4 @@ case "$action" in
 esac
 
 brew bundle install --file="$bundle" --no-upgrade
-if [[ "$profile" == host ]]; then
-  mise install node@24
-  (umask 077; mkdir -p "$HOME"/Development/{personal,opensource,experiments} \
-    "$HOME/Worktrees" "$HOME"/AgentWorkspace/{inbox,tasks,artifacts,scratch} "$HOME/Library/Logs/Arny")
-fi
 dots apply

@@ -1,7 +1,5 @@
-{{ if eq .profile "host" }}
-.local/bin/arny
-{{ else }}
-.local/bin/agent-session
+{{ if not (has .profile (list "client" "workstation")) }}
+{{ fail "Unsupported client profile. Server configuration lives in IaaS." }}
 {{ end }}
 {{ if ne .profile "workstation" }}
 .config

@@ -5,62 +5,36 @@ root=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CHEZMOI_CONFIG_FILE
-for profile in client host workstation; do
+for profile in client workstation; do
   (
     export HOME="$tmp/$profile" DOTFILES_PROFILE="$profile"
     mkdir "$HOME"
     chezmoi init --source "$root" --config "$HOME/.config/chezmoi/chezmoi.toml"
     chezmoi apply
     chezmoi verify
-    if [[ $profile == host ]]; then
-      test ! -e "$HOME/.local/bin/arny"
-      test -x "$HOME/.local/bin/agent-session"
-    else
-      test -x "$HOME/.local/bin/arny"
-      test ! -e "$HOME/.local/bin/agent-session"
-    fi
+    grep -q "ARNY_MODE=client" "$HOME/.local/bin/arny"
+    test ! -e "$HOME/.hermes"
+    test ! -e "$HOME/AgentWorkspace"
+    test ! -e "$HOME/.local/bin/agent-session"
     if [[ $profile == workstation ]]; then
       test -L "$HOME/.zshrc"
     else
       test ! -e "$HOME/.zshrc"
       test ! -e "$HOME/.gitconfig"
     fi
+    test -x "$HOME/.local/bin/arny"
+    mkdir -p "$HOME/.local/lib/arny"
+    printf '%s\n' '#!/bin/bash' 'echo "$ARNY_MODE $1 $2"' > "$HOME/.local/lib/arny/arny"
+    chmod +x "$HOME/.local/lib/arny/arny"
+    mode=client
+    [[ $("$HOME/.local/bin/arny" task list) == "$mode task list" ]]
     echo "$profile OK"
   )
 done
-export HOME="$tmp/host"
-client="$tmp/client/.local/bin/arny"
-host="$HOME/.local/bin/agent-session"
-export ARNY_HOST=example.invalid
-unset ARNY_VAULT
-mkdir -p "$HOME/AgentWorkspace" "$HOME/Development/personal/demo" "$HOME/Worktrees/demo/task"
-touch "$HOME/Worktrees/demo/task/.git"
-for program in ssh mise tmux opencode claude codex; do
-  cat > "$HOME/.local/bin/$program" <<'STUB'
-#!/bin/bash
-case "${0##*/}" in
-  mise) echo "$HOME/.local" ;;
-  opencode) printf '%s\n' deepseek/example zai/glm-demo moonshotai/kimi-demo ;;
-  *) echo "$*" ;;
-esac
-STUB
-  chmod +x "$HOME/.local/bin/$program"
-done
-export PATH="$HOME/.local/bin:$PATH"
-reject() { if "$@" >/dev/null 2>&1; then echo "Unexpected success: $*" >&2; exit 1; fi; }
-[[ $("$client") == '-a example.invalid' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-[[ $("$client" codex demo) == '-a -t example.invalid exec ~/.local/bin/agent-session codex demo' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-reject "$client" codex 'a;id'
-reject "$client" status extra
-reject "$host" claude vault
-reject "$host" claude ../outside
-reject "$host" codex Worktrees/../task
-reject "$host" glm workspace deepseek/example
-[[ $("$host" projects) == 'Worktrees/demo/task' ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-[[ $("$host" claude Development/personal/demo) == *'/Development/personal/demo '* ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-[[ $("$host" codex Worktrees/demo/task) == *'/Worktrees/demo/task '* ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-for model in deepseek/example zai/glm-demo moonshotai/kimi-demo; do
-  case $model in deepseek/*) agent=deepseek;; zai/*) agent=glm;; *) agent=kimi;; esac
-  [[ $("$host" "$agent" workspace "$model") == *"opencode mini --model $model" ]] || { echo "Check failed at line $LINENO" >&2; exit 1; }
-done
-echo "Routing OK"
+
+if HOME="$tmp" bash ./install host >"$tmp/error" 2>&1; then exit 1; fi
+grep -q 'Unknown profile' "$tmp/error"
+printf 'sourceDir = "%s"\n[data]\nprofile = "host"\n' "$root" > "$tmp/old.toml"
+if HOME="$tmp" chezmoi --config "$tmp/old.toml" apply >"$tmp/error" 2>&1; then exit 1; fi
+grep -q 'Unsupported client profile' "$tmp/error"
+test ! -e "$tmp/.local/bin/arny"
